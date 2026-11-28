@@ -1,4 +1,4 @@
 .idea/
 tests/
 templates/*
-!templates/load_template.sh
+users.json
