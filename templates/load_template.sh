@@ -6,7 +6,7 @@
 # Активный шаблон — имя подпапки в templates/, чьи файлы
 # (server_config.json, user_config.json, envs.sh) используются при сборке.
 # Чтобы переключиться на другой шаблон, поменяйте SBOX_TEMPLATE ниже.
-SBOX_TEMPLATE="vless-reality-r1r2"
+SBOX_TEMPLATE="main"
 # Режим можно переопределить при запуске: SBOX_MODE=test ./assembly_template.sh
 SBOX_MODE="${SBOX_MODE:-prod}"
 
