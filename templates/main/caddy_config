@@ -1,0 +1,41 @@
+{
+	auto_https disable_redirects
+}
+
+# Порт 80 публичный (через проброс с relay): продление certbot (webroot)
+# + редирект на https, как у обычного сайта.
+:80 {
+	handle /.well-known/acme-challenge/* {
+		root * {{SBOX_CERTBOT_WEBROOT}}
+		file_server
+	}
+
+	handle {
+		redir https://{host}{uri} permanent
+	}
+}
+
+# Порт 10443 только на loopback: сюда sing-box Reality отправляет fallback
+# (неаутентифицированные подключения и обычных посетителей сайта).
+# Не 443: wildcard-биндинг sing-box (:::443) конфликтовал бы с 127.0.0.1:443.
+https://{{SBOX_DOMAIN}}:10443 {
+	bind 127.0.0.1
+
+	tls {{SBOX_CERT_FULLCHAIN}} \
+		{{SBOX_CERT_PRIVKEY}}
+
+	handle_path /c/* {
+		root * {{SBOX_OUTPUT_DIR}}
+		file_server
+	}
+
+	handle_path /rules/* {
+		root * {{SBOX_RULES_DIR}}
+		file_server
+	}
+
+	handle {
+		root * {{SBOX_SITE_DIR}}
+		file_server
+	}
+}

@@ -1,0 +1,434 @@
+{
+  "log": {
+    "level": "debug"
+  },
+  "dns": {
+    "servers": [
+      {
+        "type": "tls",
+        "tag": "dns-secure",
+        "server": "8.8.8.8",
+        "tls": {
+          "server_name": "dns.google"
+        }
+      },
+      {
+        "type": "tls",
+        "tag": "dns-ai-dns",
+        "domain_resolver": "dns-secure",
+        "server": "dns.dns-ai.ru",
+        "tls": {
+          "server_name": "dns.dns-ai.ru"
+        }
+      },
+      {
+        "type": "local",
+        "tag": "dns-local"
+      }
+    ],
+    "rules": [
+      {
+        "rule_set": "geosite:google-gemini",
+        "server": "dns-ai-dns"
+      }
+    ],
+    "final": "dns-secure",
+    "strategy": "ipv4_only"
+  },
+  "http_clients": [
+    {
+      "tag": "rules-client",
+      "version": 2,
+      "detour": "vpn",
+      "stream_receive_window": 0,
+      "connection_receive_window": 0
+    }
+  ],
+  "inbounds": [
+    {
+      "type": "tun",
+      "tag": "tun-in",
+      "address": [
+        "172.19.0.1/30",
+        "fdfe:dcba:9876::1/126"
+      ],
+      "auto_route": true,
+      "stack": "system"
+    }
+  ],
+  "outbounds": [
+    {
+      "type": "direct",
+      "tag": "novpn",
+      "domain_resolver": "dns-local"
+    },
+    {
+      "type": "block",
+      "tag": "block"
+    },
+    {
+      "type": "selector",
+      "tag": "switcher",
+      "outbounds": [
+        "vpn",
+        "novpn"
+      ],
+      "default": "novpn",
+      "interrupt_exist_connections": true
+    },
+    {
+      "type": "selector",
+      "tag": "vpn",
+      "outbounds": [
+        "vless-reality",
+        "naive",
+        "hysteria2",
+        "vk-turn"
+      ],
+      "default": "vless-reality",
+      "interrupt_exist_connections": true
+    },
+    {
+      "type": "urltest",
+      "tag": "vless-reality",
+      "outbounds": ["vless-reality-r1", "vless-reality-r2"]
+    },
+    {
+      "type": "urltest",
+      "tag": "naive",
+      "outbounds": ["naive-r1", "naive-r2"]
+    },
+    {
+      "type": "urltest",
+      "tag": "hysteria2",
+      "outbounds": ["hysteria2-r1", "hysteria2-r2"]
+    },
+    {
+      "type": "vless",
+      "tag": "vless-reality-r1",
+      "domain_resolver": "dns-secure",
+      "server": "{{SBOX_DOMAIN_1}}",
+      "server_port": {{SBOX_PORT_VLESS_REALITY}},
+      "uuid": "{{UUID}}",
+      "flow": "xtls-rprx-vision",
+      "tls": {
+        "enabled": true,
+        "server_name": "{{SBOX_REALITY_SERVER_NAME}}",
+        "utls": {
+          "enabled": true,
+          "fingerprint": "firefox"
+        },
+        "reality": {
+          "enabled": true,
+          "public_key": "{{SBOX_REALITY_PUBLIC_KEY}}",
+          "short_id": "{{SBOX_REALITY_SHORT_ID}}"
+        }
+      }
+    },
+    {
+      "type": "vless",
+      "tag": "vless-reality-r2",
+      "domain_resolver": "dns-secure",
+      "server": "{{SBOX_DOMAIN_2}}",
+      "server_port": {{SBOX_PORT_VLESS_REALITY}},
+      "uuid": "{{UUID}}",
+      "flow": "xtls-rprx-vision",
+      "tls": {
+        "enabled": true,
+        "server_name": "{{SBOX_REALITY_SERVER_NAME}}",
+        "utls": {
+          "enabled": true,
+          "fingerprint": "firefox"
+        },
+        "reality": {
+          "enabled": true,
+          "public_key": "{{SBOX_REALITY_PUBLIC_KEY}}",
+          "short_id": "{{SBOX_REALITY_SHORT_ID}}"
+        }
+      }
+    },
+    {
+      "type": "hysteria2",
+      "tag": "hysteria2-r1",
+      "domain_resolver": "dns-secure",
+      "server": "{{SBOX_DOMAIN_1}}",
+      "server_port": {{SBOX_PORT_HYSTERIA2}},
+      "obfs": {
+        "type": "salamander",
+        "password": "{{SBOX_OBFS_PASSWORD}}"
+      },
+      "password": "{{PASSWORD}}",
+      "tls": {
+        "enabled": true,
+        "server_name": "{{SBOX_DOMAIN_1}}"
+      },
+      "stream_receive_window": 0,
+      "connection_receive_window": 0
+    },
+    {
+      "type": "hysteria2",
+      "tag": "hysteria2-r2",
+      "domain_resolver": "dns-secure",
+      "server": "{{SBOX_DOMAIN_2}}",
+      "server_port": {{SBOX_PORT_HYSTERIA2}},
+      "obfs": {
+        "type": "salamander",
+        "password": "{{SBOX_OBFS_PASSWORD}}"
+      },
+      "password": "{{PASSWORD}}",
+      "tls": {
+        "enabled": true,
+        "server_name": "{{SBOX_DOMAIN_1}}"},
+        "stream_receive_window": 0,
+        "connection_receive_window": 0
+      },
+    {
+      "type": "naive",
+      "tag": "naive-r1",
+      "domain_resolver": "dns-secure",
+      "server": "{{SBOX_DOMAIN_1}}",
+      "server_port": {{SBOX_PORT_NAIVE}},
+      "username": "{{NAME}}",
+      "password": "{{PASSWORD}}",
+      "insecure_concurrency": 1,
+      "udp_over_tcp": true,
+      "tls": {
+        "enabled": true,
+        "server_name": "{{SBOX_DOMAIN_1}}"
+      }
+    },
+    {
+      "type": "naive",
+      "tag": "naive-r2",
+      "domain_resolver": "dns-secure",
+      "server": "{{SBOX_DOMAIN_2}}",
+      "server_port": {{SBOX_PORT_NAIVE}},
+      "username": "{{NAME}}",
+      "password": "{{PASSWORD}}",
+      "insecure_concurrency": 1,
+      "udp_over_tcp": true,
+      "tls": {
+         "enabled": true,
+         "server_name": "{{SBOX_DOMAIN_1}}"
+      }
+    },
+    {
+      "type": "socks",
+      "tag": "vk-turn",
+      "server": "127.0.0.1",
+      "server_port": 1080,
+      "version": "5"
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "inbound": "tun-in",
+        "action": "sniff",
+        "sniffer": [
+          "http",
+          "tls",
+          "dns",
+          "quic"
+        ],
+        "timeout": "300ms"
+      },
+      {
+        "protocol": "dns",
+        "action": "hijack-dns"
+      },
+      {
+        "ip_version": 6,
+        "action": "reject"
+      },
+      {
+        "ip_is_private": true,
+        "outbound": "novpn"
+      },
+      {
+        "rule_set": "geoip:ru",
+        "outbound": "novpn"
+      },
+      {
+        "rule_set": "geosite:ru",
+        "outbound": "novpn"
+      },
+      {
+        "rule_set": "geoip:telegram",
+        "outbound": "vpn"
+      },
+      {
+        "rule_set": "geosite:telegram",
+        "outbound": "vpn"
+      },
+      {
+        "rule_set": "geosite:google-gemini",
+        "outbound": "novpn"
+      },
+      {
+        "rule_set": "geosite:youtube",
+        "outbound": "vpn"
+      },
+      {
+        "rule_set": "geosite:anthropic",
+        "outbound": "vpn"
+      },
+      {
+        "rule_set": "geosite:openai",
+        "outbound": "vpn"
+      },
+      {
+        "rule_set": "geosite:instagram",
+        "outbound": "vpn"
+      },
+      {
+        "rule_set": "geosite:whatsapp",
+        "outbound": "vpn"
+      },
+      {
+        "rule_set": "geosite:jetbrains",
+        "outbound": "vpn"
+      },
+      {
+        "rule_set": "geosite:jetbrains-ai",
+        "outbound": "vpn"
+      },
+      {
+        "rule_set": "geosite:rutracker",
+        "outbound": "vpn"
+      },
+      {
+        "rule_set": "geosite:medium",
+        "outbound": "vpn"
+      },
+      {
+        "rule_set": "geosite:facebook",
+        "outbound": "vpn"
+      },
+      {
+        "domain_suffix": [
+          "kimi.com",
+          "kimi.ai",
+          "moonshot.cn",
+          "moonshot.ai",
+          "kimi.link"
+        ],
+        "outbound": "vpn"
+      }
+    ],
+    "rule_set": [
+      {
+        "type": "remote",
+        "tag": "geoip:ru",
+        "url": "https://github.com/KaringX/karing-ruleset/raw/sing/geo/geoip/ru.srs",
+        "http_client": "rules-client",
+        "update_interval": "24h0m0s"
+      },
+      {
+        "type": "remote",
+        "tag": "geosite:ru",
+        "url": "https://github.com/KaringX/karing-ruleset/raw/sing/geo/geosite/ru.srs",
+        "http_client": "rules-client",
+        "update_interval": "24h0m0s"
+      },
+      {
+        "type": "remote",
+        "tag": "geoip:telegram",
+        "url": "https://github.com/KaringX/karing-ruleset/raw/sing/geo/geoip/telegram.srs",
+        "http_client": "rules-client",
+        "update_interval": "24h0m0s"
+      },
+      {
+        "type": "remote",
+        "tag": "geosite:telegram",
+        "url": "https://github.com/KaringX/karing-ruleset/raw/sing/geo/geosite/telegram.srs",
+        "http_client": "rules-client",
+        "update_interval": "24h0m0s"
+      },
+      {
+        "type": "remote",
+        "tag": "geosite:google-gemini",
+        "url": "https://github.com/KaringX/karing-ruleset/raw/sing/geo/geosite/google-gemini.srs",
+        "http_client": "rules-client",
+        "update_interval": "24h0m0s"
+      },
+      {
+        "type": "remote",
+        "tag": "geosite:youtube",
+        "url": "https://github.com/KaringX/karing-ruleset/raw/sing/geo/geosite/youtube.srs",
+        "http_client": "rules-client",
+        "update_interval": "24h0m0s"
+      },
+      {
+        "type": "remote",
+        "tag": "geosite:anthropic",
+        "url": "https://github.com/KaringX/karing-ruleset/raw/sing/geo/geosite/anthropic.srs",
+        "http_client": "rules-client",
+        "update_interval": "24h0m0s"
+      },
+      {
+        "type": "remote",
+        "tag": "geosite:openai",
+        "url": "https://github.com/KaringX/karing-ruleset/raw/sing/geo/geosite/openai.srs",
+        "http_client": "rules-client",
+        "update_interval": "24h0m0s"
+      },
+      {
+        "type": "remote",
+        "tag": "geosite:instagram",
+        "url": "https://github.com/KaringX/karing-ruleset/raw/sing/geo/geosite/instagram.srs",
+        "http_client": "rules-client",
+        "update_interval": "24h0m0s"
+      },
+      {
+        "type": "remote",
+        "tag": "geosite:whatsapp",
+        "url": "https://github.com/KaringX/karing-ruleset/raw/sing/geo/geosite/whatsapp.srs",
+        "http_client": "rules-client",
+        "update_interval": "24h0m0s"
+      },
+      {
+        "type": "remote",
+        "tag": "geosite:jetbrains",
+        "url": "https://github.com/KaringX/karing-ruleset/raw/sing/geo/geosite/jetbrains.srs",
+        "http_client": "rules-client",
+        "update_interval": "24h0m0s"
+      },
+      {
+        "type": "remote",
+        "tag": "geosite:jetbrains-ai",
+        "url": "https://github.com/KaringX/karing-ruleset/raw/sing/geo/geosite/jetbrains-ai.srs",
+        "http_client": "rules-client",
+        "update_interval": "24h0m0s"
+      },
+      {
+        "type": "remote",
+        "tag": "geosite:rutracker",
+        "url": "https://github.com/KaringX/karing-ruleset/raw/sing/geo/geosite/rutracker.srs",
+        "http_client": "rules-client",
+        "update_interval": "24h0m0s"
+      },
+      {
+        "type": "remote",
+        "tag": "geosite:medium",
+        "url": "https://github.com/KaringX/karing-ruleset/raw/sing/geo/geosite/medium.srs",
+        "http_client": "rules-client",
+        "update_interval": "24h0m0s"
+      },
+      {
+        "type": "remote",
+        "tag": "geosite:facebook",
+        "url": "https://github.com/KaringX/karing-ruleset/raw/sing/geo/geosite/facebook.srs",
+        "http_client": "rules-client",
+        "update_interval": "24h0m0s"
+      }
+    ],
+    "final": "switcher",
+    "auto_detect_interface": true
+  },
+  "experimental": {
+    "clash_api": {
+      "external_controller": "127.0.0.1:9090"
+    }
+  }
+}

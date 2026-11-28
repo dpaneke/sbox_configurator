@@ -1,0 +1,164 @@
+{
+  "log": {
+    "disabled": false,
+    "level": "info",
+    "timestamp": true
+  },
+  "dns": {
+    "strategy": "ipv4_only",
+    "servers": [
+      {
+        "type": "https",
+        "tag": "dns-secure",
+        "server": "8.8.8.8",
+        "detour": "direct",
+        "tls": {
+          "server_name": "dns.google"
+        }
+      }
+    ],
+    "final": "dns-secure"
+  },
+  "http_clients": [
+    {
+      "tag": "rules-client",
+      "detour": "direct"
+    }
+  ],
+  "inbounds": [
+    {
+      "type": "vless",
+      "tag": "vless-reality",
+      "listen": "::",
+      "listen_port": {{SBOX_PORT_VLESS_REALITY}},
+      "users": [],
+      "tls": {
+        "enabled": true,
+        "server_name": "{{SBOX_REALITY_SERVER_NAME}}",
+        "reality": {
+          "enabled": true,
+          "handshake": {
+            "server": "{{SBOX_REALITY_HANDSHAKE_SERVER}}",
+            "server_port": {{SBOX_REALITY_HANDSHAKE_PORT}}
+          },
+          "private_key": "{{SBOX_REALITY_PRIVATE_KEY}}",
+          "short_id": [
+            "{{SBOX_REALITY_SHORT_ID}}"
+          ]
+        }
+      }
+    },
+    {
+      "type": "hysteria2",
+      "tag": "hy2",
+      "listen": "::",
+      "listen_port": {{SBOX_PORT_HYSTERIA2}},
+      "up_mbps": 300,
+      "down_mbps": 300,
+      "users": [],
+      "tls": {
+        "enabled": true,
+        "server_name": "{{SBOX_DOMAIN}}",
+        "certificate_path": "{{SBOX_CERT_FULLCHAIN}}",
+        "key_path": "{{SBOX_CERT_PRIVKEY}}"
+      },
+      "obfs": {
+        "type": "salamander",
+        "password": "{{SBOX_OBFS_PASSWORD}}"
+      },
+      "masquerade": {
+        "type": "string",
+        "status_code": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "content": "ok"
+      }
+    },
+    {
+      "type": "naive",
+      "tag": "naive-in",
+      "listen": "::",
+      "listen_port": {{SBOX_PORT_NAIVE}},
+      "users": [],
+      "tls": {
+        "enabled": true,
+        "server_name": "{{SBOX_DOMAIN}}",
+        "certificate_path": "{{SBOX_CERT_FULLCHAIN}}",
+        "key_path": "{{SBOX_CERT_PRIVKEY}}"
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "type": "direct",
+      "tag": "direct",
+      "domain_strategy": "ipv4_only",
+      "domain_resolver": {
+        "server": "dns-secure",
+        "strategy": "ipv4_only"
+      }
+    },
+    {
+      "type": "vless",
+      "tag": "vless-reality",
+      "domain_resolver": "dns-secure",
+      "server": "{{SBOX_DOMAIN_CASCADE}}",
+      "server_port": {{SBOX_PORT_VLESS_REALITY}},
+      "uuid": "{{SBOX_UUID_CASCADE}}",
+      "flow": "xtls-rprx-vision",
+      "tls": {
+        "enabled": true,
+        "server_name": "{{SBOX_REALITY_SERVER_NAME}}",
+        "utls": {
+          "enabled": true,
+          "fingerprint": "firefox"
+        },
+        "reality": {
+          "enabled": true,
+          "public_key": "{{SBOX_REALITY_PUBLIC_KEY}}",
+          "short_id": "{{SBOX_REALITY_SHORT_ID}}"
+        }
+      }
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "rule_set": "geosite:ru",
+        "action": "reject"
+      },
+      {
+        "rule_set": "geoip:ru",
+        "action": "reject"
+      }
+    ],
+    "rule_set": [
+      {
+        "type": "remote",
+        "tag": "geoip:ru",
+        "url": "https://github.com/KaringX/karing-ruleset/raw/sing/geo/geoip/ru.srs",
+        "http_client": "rules-client",
+        "update_interval": "24h0m0s"
+      },
+      {
+        "type": "remote",
+        "tag": "geosite:ru",
+        "url": "https://github.com/KaringX/karing-ruleset/raw/sing/geo/geosite/ru.srs",
+        "http_client": "rules-client",
+        "update_interval": "24h0m0s"
+      }
+    ],
+    "final": "{{SBOX_OUTBOUND_TAG}}",
+    "default_domain_resolver": {
+      "server": "dns-secure",
+      "strategy": "ipv4_only"
+    }
+  },
+  "experimental": {
+    "clash_api": {
+      "external_controller": "127.0.0.1:{{SBOX_PORT_CLASH_API}}",
+      "external_ui": "ui"
+    }
+  }
+}
