@@ -49,7 +49,7 @@ fi
 
 command -v caddy >/dev/null 2>&1 || { echo "Не найдена команда caddy" >&2; exit 1; }
 command -v systemctl >/dev/null 2>&1 || { echo "Не найдена команда systemctl" >&2; exit 1; }
-caddy validate --config "$tmp"
+caddy validate --config "$tmp" --adapter caddyfile
 
 backup=""
 if [[ -f "$SBOX_CADDYFILE" ]]; then
