@@ -93,13 +93,6 @@ printf '%s' "$rendered" > "$SBOX_CADDYFILE"
 # ---------- 3. ACL: разрешаем пользователю caddy читать сертификат certbot ----------
 apt install -y acl   # на случай, если setfacl ещё не установлен
 
-setfacl -R -m u:caddy:rX \
-    "$SBOX_CERT_DIR" \
-    "$SBOX_CERT_ARCHIVE_DIR"
-
-setfacl -m d:u:caddy:rX \
-    "$SBOX_CERT_ARCHIVE_DIR"
-
 # ---------- 4. Хук: после каждого продления certbot перезагружать Caddy ----------
 mkdir -p /etc/letsencrypt/renewal-hooks/deploy
 cat > /etc/letsencrypt/renewal-hooks/deploy/reload-caddy.sh << 'EOF'

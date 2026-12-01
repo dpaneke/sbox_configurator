@@ -1,0 +1,275 @@
+1. смена IP для домена
+https://freedns.afraid.org/subdomain/
+
+Проверка: dig pnqaglra.lozan.com +short
+
+2. Установка sing-box
+1.13.7
+
+curl -fsSL https://sing-box.app/install.sh | sh -s -- --version 1.14.4
+
+vim /etc/sing-box/config.json
+
+3. Перенос бэкапа (из локального терминала)
+
+Если не обновился днс, то ip вручную
+Если обновился, то ssh-keygen -R pnqaglra.lozan.com
+
+# Развёртывание: копия шаблона
+scp -r /Users/davidpaneque/PycharmProjects/sbox_configurator/templates/vless-reality-r1r2-swe root@pnqaglra.ohbah.com:/root/sbox_configurator/templates
+scp -r /Users/davidpaneque/PycharmProjects/sbox_configurator/users.json root@pnqaglra.ohbah.com:/root/sbox_configurator
+
+4. certbot
+
+apt install certbot -y
+# sudo certbot certonly --standalone -d pnqaglra.lozan.com # обнова сертификатов
+certbot certonly --standalone -d pnqaglra.lozan.com --register-unsafely-without-email --agree-tos --non-interactive --deploy-hook "systemctl restart sing-box" # обнова сертификатов
+или
+certbot certonly --standalone -d pnqaglra.ohbah.com --register-unsafely-without-email --agree-tos --non-interactive --deploy-hook "systemctl restart sing-box" # обнова сертификатов
+
+5. chmod +x
+chmod +x /etc/sing-box/render_config.sh
+chmod +x /etc/sbox-users/setup_caddy.sh
+chmod +x /etc/sbox-users/clear_old_users.sh
+chmod +x /etc/sbox-users/gen_configs.sh
+chmod +x /etc/sbox-users/sb_users.sh
+
+6. Порты sing-box
+ufw allow 22/tcp  # ssh
+ufw allow 80/tcp  # certbot
+ufw allow 443/tcp # caddy
+ufw allow 44443/udp
+ufw allow 10443/tcp
+ufw allow 8443/tcp
+ufw allow 51821/udp # WireGuard каскад
+ufw allow 51822/udp # WireGuard клиенты
+
+ufw enable
+
+7. Caddy
+mkdir -p /var/www/sub/c
+mkdir -p /var/www/sub/rules
+
+/etc/sbox-users/setup_caddy.sh
+
+setfacl -m u:caddy:x /etc/letsencrypt /etc/letsencrypt/live /etc/letsencrypt/archive
+setfacl -Rm u:caddy:rX /etc/letsencrypt/live /etc/letsencrypt/archive
+setfacl -d -Rm u:caddy:rX /etc/letsencrypt/live /etc/letsencrypt/archive
+systemctl restart caddy
+
+systemctl status caddy
+
+8. sing-box
+/etc/sing-box/render_config.sh A
+/etc/sbox-users/sb_users.sh sync
+
+systemctl status sing-box
+
+sudo setfacl -R -m u:sing-box:rx /var/lib/caddy
+
+9. rules
+
+scp /Users/davidpaneque/Documents/sing-box/kimi.json root@pnqaglra.lozan.com:/var/www/sub/rules
+
+sing-box rule-set compile /var/www/sub/rules/kimi.json -o /var/www/sub/rules/kimi.srs
+
+10. users
+
+/etc/sing-box/render_config.sh A
+/etc/sbox-users/sb_users.sh sync # после render_config, чтобы восстановить users и WG peers
+/etc/sbox-users/gen_configs.sh
+
+# На B те же действия с сервером B:
+# /etc/sing-box/render_config.sh B
+# SBOX_SERVER=B /etc/sbox-users/sb_users.sh sync
+# SBOX_SERVER=B /etc/sbox-users/gen_configs.sh
+
+sudo systemctl start sing-box # запуск службы
+
+sudo systemctl enable sing-box # автозагрузка
+
+ss -tlnp # проверка, что сервис есть на порту и слушает
+
+scp /Users/davidpaneque/Documents/sing-box/installation/setup_caddy.sh root@pnqaglra.lozan.com:/etc/sbox-users/ # ЛОКАЛЬНО
+scp /Users/davidpaneque/Documents/sing-box/installation/clear_old_users.sh root@pnqaglra.lozan.com:/etc/sbox-users/ # ЛОКАЛЬНО
+scp /Users/davidpaneque/Documents/sing-box/installation/sb_users.sh root@pnqaglra.lozan.com:/etc/sbox-users/ # ЛОКАЛЬНО
+scp /Users/davidpaneque/Documents/sing-box/installation/gen_configs.sh root@pnqaglra.lozan.com:/etc/sbox-users/ # ЛОКАЛЬНО
+scp /Users/davidpaneque/Documents/sing-box/installation/template.json root@pnqaglra.lozan.com:/etc/sbox-users/ # ЛОКАЛЬНО
+
+chmod +x /etc/sbox-users/setup_caddy.sh
+chmod +x /etc/sbox-users/clear_old_users.sh
+chmod +x /etc/sbox-users/gen_configs.sh
+chmod +x /etc/sbox-users/sb_users.sh
+
+# Порты sing-box
+ufw allow 22/tcp  # ssh
+ufw allow 80/tcp  # certbot
+ufw allow 443/tcp # caddy
+ufw allow 44443/udp
+ufw allow 10443/tcp
+ufw allow 8443/tcp
+# ufw allow 51821/udp # WireGuard каскад
+# ufw allow 51822/udp # WireGuard клиенты
+
+ufw show added
+ufw enable
+
+mkdir -p /var/www/sub/rules
+
+Доп:
+сбросить ssh keygen для домена
+ssh-keygen -R pnqaglra.lozan.com
+
+
+----------------
+sudo apt update
+sudo apt install -y nginx-full libnginx-mod-stream
+добавить конфиг в /etc/nginx/nginx.conf
+include /etc/nginx/modules-enabled/*.conf;
+events {
+    worker_connections 1024;
+}
+stream {
+    # Certbot HTTP-01 и подписки/Caddy
+    server {
+        listen 80;
+        proxy_connect_timeout 5s;
+        proxy_timeout 1m;
+        proxy_pass 185.106.97.232:80;
+    }
+
+    server {
+        listen 443;
+        proxy_connect_timeout 5s;
+        proxy_timeout 10m;
+        proxy_pass 185.106.97.232:443;
+    }
+
+    # Connections
+    server {
+        listen 10443;
+        proxy_connect_timeout 5s;
+        proxy_timeout 10m;
+        proxy_pass 185.106.97.232:10443;
+    }
+
+    server {
+        listen 8443;
+        proxy_connect_timeout 5s;
+        proxy_timeout 10m;
+        proxy_pass 185.106.97.232:8443;
+    }
+
+#    server {
+#        listen 44443 udp reuseport;
+#        proxy_timeout 10m;
+#        proxy_pass 185.106.97.232:44443;
+#    }
+}
+sudo systemctl enable --now nginx
+sudo systemctl reload nginx
+тест
+A_IP='IP_СЕРВЕРА_A'
+for port in 80 443 10443 8443; do
+  nc -zvw3 "$A_IP" "$port"
+done
+тест
+tmp=$(mktemp)
+trap 'rm -f "$tmp"' EXIT
+
+code=$(curl -k -sS \
+  --resolve pnqaglra.hatumena.com:443:127.0.0.1 \
+  -o "$tmp" -w '%{http_code}' \
+  'https://pnqaglra.hatumena.com/c/pandaag__836ba393f56175380a3d.json')
+
+printf 'HTTP %s; ' "$code"
+if [ "$code" = 200 ] && jq -e . "$tmp" >/dev/null; then
+  echo 'подписка — валидный JSON'
+else
+  echo 'проверь файл и маршрут на A'
+fi
+скачать
+curl -k -sS --resolve pnqaglra.hatumena.com:443:127.0.0.1 -o pandaag__836ba393f56175380a3d.json 'https://pnqaglra.hatumena.com/c/pandaag__836ba393f56175380a3d.json'
+
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+
+sudo ufw allow 22/tcp
+sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
+sudo ufw allow 10443/tcp
+sudo ufw allow 8443/tcp
+sudo ufw allow 44443/udp
+
+sudo ufw status verbose
+sudo ufw enable
+
+-------------
+проверка, не протухли ли серты
+sudo certbot certificates
+
+удаление
+sudo certbot delete --cert-name example.com
+
+-----------------------------------
+=----------------------------------
+BACKEND_IP="185.106.97.232"
+
+sudo apt update
+sudo apt install -y iptables-persistent
+
+# Включить IPv4 forwarding сейчас и после перезагрузки
+echo 'net.ipv4.ip_forward=1' | sudo tee /etc/sysctl.d/99-ip-forward.conf
+sudo sysctl --system
+
+# Найти внешний интерфейс, через который доступен backend
+OUT_IF=$(ip -o route get "$BACKEND_IP" | awk '{for (i=1; i<=NF; i++) if ($i=="dev") {print $(i+1); exit}}')
+test -n "$OUT_IF" || { echo "Не удалось определить сетевой интерфейс"; exit 1; }
+echo "Внешний интерфейс: $OUT_IF"
+
+# Перенаправить входящие TCP-порты на backend и разрешить их пересылку
+for port in 80 443 10443 8443; do
+  sudo iptables -t nat -A PREROUTING \
+    -p tcp --dport "$port" \
+    -j DNAT --to-destination "$BACKEND_IP:$port"
+
+  sudo iptables -A FORWARD \
+    -p tcp -d "$BACKEND_IP" --dport "$port" \
+    -m conntrack --ctstate NEW,ESTABLISHED,RELATED \
+    -j ACCEPT
+done
+
+# Отправлять ответы через relay-сервер
+sudo iptables -t nat -A POSTROUTING \
+  -o "$OUT_IF" -p tcp -d "$BACKEND_IP" \
+  -m multiport --dports 80,443,10443,8443 \
+  -j MASQUERADE
+
+# Включить загрузку правил при старте и сохранить их
+sudo systemctl enable netfilter-persistent
+sudo netfilter-persistent save
+
+
+----
+проверка
+sudo iptables -t nat -S
+sudo iptables -S FORWARD
+
+----
+удаление
+
+sudo iptables -t nat -D PREROUTING \
+  -p tcp --dport 8443 \
+  -j DNAT --to-destination "185.106.97.232:8443"
+
+sudo iptables -D FORWARD \
+  -p tcp -d "185.106.97.232" --dport 8443 \
+  -m conntrack --ctstate NEW,ESTABLISHED,RELATED \
+  -j ACCEPT
+
+sudo iptables -t nat -D POSTROUTING \
+  -o ИМЯ_ИНТЕРФЕЙСА -p tcp -d "185.106.97.232" \
+  -m multiport --dports 80,443,10443,8443 \
+  -j MASQUERADE
+
+sudo netfilter-persistent save
