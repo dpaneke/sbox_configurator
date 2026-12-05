@@ -204,11 +204,12 @@ log "Creating systemd service..."
 cat > "/etc/systemd/system/${SERVICE_NAME}.service" <<EOF
 [Unit]
 Description=AmneziaWG sing-box TPROXY routing
-Wants=network-online.target docker.service
+Wants=network-online.target docker.service sing-box.service
 After=network-online.target docker.service ufw.service
 Before=sing-box.service
 
 [Service]
+TimeoutStartSec=360
 Type=oneshot
 ExecStart=${INIT_SCRIPT}
 RemainAfterExit=yes
