@@ -25,6 +25,10 @@ CONFIG_DIR="/etc/amnezia-tproxy"
 NFT_CONFIG="${CONFIG_DIR}/rules.nft"
 INIT_SCRIPT="/usr/local/sbin/amnezia-tproxy-init"
 
+WATCHDOG_SCRIPT="/usr/local/sbin/amnezia-tproxy-watchdog"
+WATCHDOG_SERVICE="amnezia-tproxy-watchdog"
+WATCHDOG_TIMER="amnezia-tproxy-watchdog"
+
 # ============================================================
 # HELPERS
 # ============================================================
@@ -221,7 +225,99 @@ EOF
 systemctl daemon-reload
 
 # ============================================================
-# 5. RELOAD UFW
+# 5. CREATE WATCHDOG SCRIPT AND SYSTEMD UNITS
+# ============================================================
+
+log "Creating TPROXY watchdog..."
+
+cat > "$WATCHDOG_SCRIPT" <<EOF
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+TAG="amnezia-tproxy-watchdog"
+
+RULE_PRIORITY="${RULE_PRIORITY}"
+FW_MARK="${FW_MARK}"
+ROUTING_TABLE="${ROUTING_TABLE}"
+
+log() {
+    echo "[\$(date '+%F %T')] [\$TAG] \$*"
+}
+
+# ------------------------------------------------------------
+# Check and restore policy routing rule
+# ------------------------------------------------------------
+
+RULES=\$(ip -4 rule show pref "\$RULE_PRIORITY")
+
+if ! grep -qF \
+    "fwmark \${FW_MARK}/0xffffffff lookup \${ROUTING_TABLE}" \
+    <<< "\$RULES"; then
+
+    if [[ -n "\$RULES" ]]; then
+        log "ERROR: priority \$RULE_PRIORITY is occupied: \$RULES"
+    else
+        if ip -4 rule add pref "\$RULE_PRIORITY" \
+            fwmark "\${FW_MARK}/0xffffffff" \
+            lookup "\$ROUTING_TABLE"; then
+
+            log "Restored policy routing rule"
+        else
+            log "ERROR: failed to restore policy routing rule"
+        fi
+    fi
+fi
+
+# ------------------------------------------------------------
+# Check and restore routing table
+# ------------------------------------------------------------
+
+ROUTES=\$(ip -4 route show table "\$ROUTING_TABLE")
+
+if ! grep -qE '^local default dev lo([[:space:]]|$)' \
+    <<< "\$ROUTES"; then
+
+    if ip -4 route replace local 0.0.0.0/0 \
+        dev lo table "\$ROUTING_TABLE"; then
+
+        log "Restored local route in table \$ROUTING_TABLE"
+    else
+        log "ERROR: failed to restore route"
+    fi
+fi
+EOF
+
+chmod 0755 "$WATCHDOG_SCRIPT"
+
+cat > "/etc/systemd/system/${WATCHDOG_SERVICE}.service" <<EOF
+[Unit]
+Description=AmneziaWG TPROXY routing watchdog
+Requires=${SERVICE_NAME}.service
+After=${SERVICE_NAME}.service
+
+[Service]
+Type=oneshot
+ExecStart=${WATCHDOG_SCRIPT}
+EOF
+
+cat > "/etc/systemd/system/${WATCHDOG_TIMER}.timer" <<EOF
+[Unit]
+Description=AmneziaWG TPROXY routing watchdog timer
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=30s
+AccuracySec=1s
+Unit=${WATCHDOG_SERVICE}.service
+
+[Install]
+WantedBy=timers.target
+EOF
+
+log "Watchdog script and systemd units created"
+
+# ============================================================
+# 6. RELOAD UFW
 # ============================================================
 
 log "Reloading UFW..."
@@ -229,7 +325,7 @@ log "Reloading UFW..."
 ufw reload
 
 # ============================================================
-# 6. ENABLE AND START SERVICE
+# 7. ENABLE AND START SERVICE
 # ============================================================
 
 log "Enabling systemd service..."
@@ -240,9 +336,29 @@ log "Starting TPROXY initialization..."
 
 systemctl restart "${SERVICE_NAME}.service"
 
+# Enable and start watchdog timer
+
+log "Enabling TPROXY watchdog..."
+
+systemctl daemon-reload
+
+systemctl enable --now "${WATCHDOG_TIMER}.timer"
+
+log "Watchdog timer enabled"
+
 # ============================================================
-# 7. VERIFICATION
+# 8. VERIFICATION
 # ============================================================
+
+log "Checking watchdog..."
+
+systemctl status "${WATCHDOG_TIMER}.timer" --no-pager
+
+systemctl list-timers "${WATCHDOG_TIMER}.timer" --no-pager
+
+systemctl start "${WATCHDOG_SERVICE}.service"
+
+journalctl -u "${WATCHDOG_SERVICE}.service" -n 10 --no-pager
 
 log "Checking nftables..."
 
@@ -269,3 +385,4 @@ systemctl status "${SERVICE_NAME}.service" --no-pager
 
 echo
 log "Installation completed successfully!"
+# Для удаления правила - nft delete table inet amnezia_tproxy
