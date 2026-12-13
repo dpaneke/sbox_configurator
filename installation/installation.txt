@@ -1,4 +1,11 @@
+0. Просто перенос конфигов
+сервер -> локально
+scp -r root@IP:/root/sbox_configurator/templates/TEMPLATE/ ~/PycharmProjects/sbox_configurator/templates
+локально -> сервер
+scp -r ~/PycharmProjects/sbox_configurator/templates/TEMPLATE/ root@IP:/root/sbox_configurator/templates/
+
 1. смена IP для домена
+
 https://freedns.afraid.org/subdomain/
 
 Проверка: dig pnqaglra.lozan.com +short
